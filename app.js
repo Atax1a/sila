@@ -552,7 +552,7 @@ function renderSettings() {
       <button class="list-row" data-a="resetProgram"><span class="grow">Вернуть программу по умолчанию</span><span class="chev">›</span></button>
     </div>
     <button class="btn danger" data-a="resetAll">Удалить все данные</button>
-    <p class="muted small center">Сила · версия 1.1</p>`;
+    <p class="muted small center">Сила · версия 1.2</p>`;
 }
 
 /* =========================================================
@@ -1116,6 +1116,7 @@ document.addEventListener('keydown', (ev) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
+    checkUpdate();
     requestWake();
     tickTimer();
     if (!ui.sheet) render();
@@ -1126,6 +1127,14 @@ setInterval(() => {
   if (el && S.active) el.textContent = minutesSince(S.active.start) + ' мин';
 }, 20000);
 
+/* Проверка новой версии: при запуске и при каждом возвращении в приложение (не чаще раза в минуту) */
+let lastUpdateCheck = 0;
+function checkUpdate() {
+  if (!('serviceWorker' in navigator) || Date.now() - lastUpdateCheck < 60000) return;
+  lastUpdateCheck = Date.now();
+  navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
+}
+
 /* =========================================================
    Запуск
    ========================================================= */
@@ -1135,7 +1144,7 @@ if (S.active) requestWake();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(checkUpdate).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (hadController && !S.active) location.reload();
   });
