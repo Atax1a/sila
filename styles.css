@@ -238,3 +238,6 @@ p { margin: 6px 0; }
 .trophy { font-size: 3rem; text-align: center; margin-top: 4px; }
 ol.steps { padding-left: 22px; margin: 8px 0; }
 ol.steps li { margin: 6px 0; }
+.card > .info-block:first-child { margin-top: 0; }
+#suppSearch { margin-top: 4px; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }

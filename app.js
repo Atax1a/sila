@@ -223,6 +223,10 @@ function conflictsBySlot(list) {
       if (ids.includes(a) && ids.includes(b)) notes.push(`<b>${slot.icon} ${slot.name}: ${esc(suppById(a).name)} + ${esc(suppById(b).name)}</b>${text}`);
     }
   }
+  const all = list.map((s) => s.id);
+  for (const [a, b, text] of DOUBLES) {
+    if (all.includes(a) && all.includes(b)) notes.push(`<b>${esc(suppById(a).name)} + ${esc(suppById(b).name)}</b>${text}`);
+  }
   return notes;
 }
 function todaySuppsCard() {
@@ -450,20 +454,38 @@ function renderSuppsMine() {
   return html;
 }
 function renderSuppsAll() {
-  let html = `<div class="note ok" style="margin-top:0"><b>Как читать</b>★★★ надёжно доказано · ★★ хорошие данные · ★ слабо или спорно. Переключатель справа — «принимаю».</div>`;
+  let html = `<input class="inp full" id="suppSearch" type="search" placeholder="🔍 Поиск: магний, сон, суставы…" autocomplete="off">
+    <div class="note ok"><b>Как читать</b>★★★ надёжно доказано · ★★ хорошие данные · ★ слабо или спорно. Переключатель справа — «принимаю». Нажми на название — подробная карточка.</div>`;
   for (const g of SUPP_GROUPS) {
-    html += `<div class="section-title">${g.name}</div><div class="card">`;
-    for (const s of SUPPS.filter((x) => x.group === g.id)) html += suppRow(s);
-    html += '</div>';
+    html += `<div class="sgroup"><div class="section-title">${g.name}</div><div class="card">`;
+    for (const s of SUPPS.filter((x) => x.group === g.id)) html += suppRow(s, g.name);
+    html += '</div></div>';
   }
-  html += `<div class="section-title">Свои добавки</div><div class="card">`;
-  for (const s of S.supps.custom) html += suppRow(s);
-  html += `<button class="btn secondary" data-a="sheet" data-s="suppAdd">+ Добавить свою</button></div>`;
+  html += `<div class="sgroup keep"><div class="section-title">Свои добавки</div><div class="card">`;
+  for (const s of S.supps.custom) html += suppRow(s, '');
+  html += `<button class="btn secondary" data-a="sheet" data-s="suppAdd">+ Добавить свою</button></div></div>
+    <p class="muted small center hidden" id="suppNone">Ничего не нашлось.</p>`;
   return html;
 }
-function suppRow(s) {
+function filterSupps(q) {
+  q = q.trim().toLowerCase();
+  let any = false;
+  view.querySelectorAll('.sgroup').forEach((g) => {
+    let vis = 0;
+    g.querySelectorAll('.supp-row').forEach((r) => {
+      const ok = !q || r.dataset.q.includes(q);
+      r.classList.toggle('hidden', !ok);
+      if (ok) vis++;
+    });
+    g.classList.toggle('hidden', !!q && !vis && !g.classList.contains('keep'));
+    if (vis) any = true;
+  });
+  document.getElementById('suppNone').classList.toggle('hidden', !q || any);
+}
+function suppRow(s, groupName) {
   const on = !!S.supps.taking[s.id];
-  return `<div class="supp-row">
+  const q = [s.name, s.short, s.benefit, groupName].join(' ').toLowerCase();
+  return `<div class="supp-row" data-q="${esc(q)}">
     <button class="grow" style="background:none;border:0;text-align:left;padding:0" data-a="sheet" data-s="supp" data-id="${esc(s.id)}">
       <b>${esc(s.name)}</b> ${stars(s.stars)}<span class="muted small block">${esc(s.short || s.d || '')}</span></button>
     <button class="sw ${on ? 'on' : ''}" data-a="toggleTake" data-id="${esc(s.id)}" aria-pressed="${on}" aria-label="Принимаю ${esc(s.name)}"></button>
@@ -471,9 +493,19 @@ function suppRow(s) {
 }
 function renderSuppsRules() {
   const block = (title, ico, list) => `<div class="section-title">${title}</div><div class="card">${list.map((r) => `<div class="rule"><span class="ico">${ico}</span><span>${esc(r)}</span></div>`).join('')}</div>`;
-  return block('Пить вместе', '✅', RULES.together) + block('Разносить по времени', '⛔', RULES.apart) + block('Осторожно', '⚠️', RULES.warn)
-    + `<div class="section-title">Анализы</div><div class="card"><p>${esc(RULES.tests)}</p></div>
-    <p class="muted small" style="margin:12px 4px">Справка общая и не заменяет консультацию врача. Перед началом приёма новых добавок полезно с ним посоветоваться.</p>`;
+  const pairs = (title, list) => `<div class="section-title">${title}</div><div class="card">${list.map(([t, d]) => `<div class="rule"><span class="grow"><b>${esc(t)}</b><span class="block muted">${esc(d)}</span></span></div>`).join('')}</div>`;
+  const cof = `<div class="section-title">Кофакторы — что работает в паре</div>` + COFACTORS.map((c) => `<div class="card">
+      <h3 style="margin:0 0 6px">${c.ico} ${esc(c.title)}</h3><div>${esc(c.text)}</div>
+      <div class="chips">${c.ids.map(suppById).filter(Boolean).map((s) => `<button class="chip ${S.supps.taking[s.id] ? 'on' : ''}" data-a="sheet" data-s="supp" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div>
+    </div>`).join('');
+  return `<div class="note ok" style="margin-top:0"><b>Подсветка</b>Оранжевым отмечены добавки, которые ты принимаешь. Нажми — откроется карточка.</div>`
+    + cof
+    + block('Пить вместе', '✅', RULES.together) + block('Разносить по времени', '⛔', RULES.apart) + block('Осторожно', '⚠️', RULES.warn)
+    + block('Пить постоянно', '🔁', RULES.always) + block('Пить курсами', '📅', RULES.courses)
+    + pairs('Как выбирать при покупке', RULES.buying)
+    + pairs('Как начинать', RULES.start)
+    + pairs('Анализы раз в год', RULES.tests)
+    + `<p class="muted small" style="margin:12px 4px">Справка общая и не заменяет консультацию врача. Перед началом приёма новых добавок полезно с ним посоветоваться.</p>`;
 }
 
 /* ---------- Ещё: питание и настройки ---------- */
@@ -520,7 +552,7 @@ function renderSettings() {
       <button class="list-row" data-a="resetProgram"><span class="grow">Вернуть программу по умолчанию</span><span class="chev">›</span></button>
     </div>
     <button class="btn danger" data-a="resetAll">Удалить все данные</button>
-    <p class="muted small center">Сила · версия 1.0</p>`;
+    <p class="muted small center">Сила · версия 1.1</p>`;
 }
 
 /* =========================================================
@@ -653,19 +685,18 @@ const SHEETS = {
     if (!s) return head('Добавка') + '<p>Не найдена.</p>';
     const on = !!S.supps.taking[s.id];
     const slot = suppSlot(s);
-    const block = (label, text) => (text && text !== '—' ? `<div class="info-block"><div class="label">${label}</div><div>${esc(text)}</div></div>` : '');
+    const block = (ico, label, text) => (text && text !== '—' ? `<div class="info-block"><div class="label">${ico} ${label}</div><div>${esc(text)}</div></div>` : '');
     const grp = SUPP_GROUPS.find((g) => g.id === s.group);
+    const links = (s.links || []).map(suppById).filter(Boolean);
+    const card = (inner) => (inner.trim() ? `<div class="card">${inner}</div>` : '');
     return head(esc(s.name)) + `
       ${s.custom ? '' : `<div>${stars(s.stars)} <span class="muted small">${grp ? esc(grp.name) : ''}</span></div>`}
       <div class="card"><div class="row"><span class="grow"><b>Принимаю</b></span><button class="sw ${on ? 'on' : ''}" data-a="toggleTake" data-id="${esc(s.id)}" aria-pressed="${on}" aria-label="Принимаю"></button></div></div>
-      <div class="card" style="margin-top:0">
-        ${block('Зачем', s.benefit)}
-        ${block('Доза', s.dose || s.d)}
-        ${block('Когда', s.when)}
-        ${block('Хорошо сочетается', s.with)}
-        ${block('Осторожно', s.avoid)}
-        ${block('Заметка', s.note)}
-      </div>
+      ${card(block('🎯', 'Зачем', s.benefit) + block('🔬', 'Что говорят исследования', s.evidence))}
+      ${card(block('💊', 'Доза', s.dose || s.d) + block('🕐', 'Когда пить', s.when) + block('🏷', 'Какую форму выбрать', s.forms) + block('⏳', 'Когда ждать эффекта', s.effect))}
+      ${card(block('🥩', 'Где есть в еде', s.food) + block('🔎', 'Признаки нехватки', s.signs))}
+      ${card(block('🤝', 'Хорошо сочетается', s.with) + (links.length ? `<div class="info-block"><div class="label">🔗 Связанные добавки</div><div class="chips">${links.map((l) => `<button class="chip" data-a="sheet" data-s="supp" data-id="${esc(l.id)}">${esc(l.name)}</button>`).join('')}</div></div>` : ''))}
+      ${card(block('⚠️', 'Осторожно', s.avoid) + block('🚦', 'Побочные эффекты и максимум', s.side) + block('📝', 'Заметка', s.note))}
       <div class="label" style="margin:8px 4px 0">Время приёма в моём расписании</div>
       <div class="chips">${SLOTS.map((sl) => `<button class="chip ${sl.id === slot ? 'on' : ''}" data-a="suppSlot" data-id="${esc(s.id)}" data-v="${sl.id}">${sl.icon} ${sl.name}</button>`).join('')}</div>
       ${s.custom ? `<button class="btn danger mt" data-a="suppDel" data-id="${esc(s.id)}">Удалить добавку</button>` : ''}
@@ -1072,6 +1103,9 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('change', (ev) => {
   const el = ev.target.closest('[data-c]');
   if (el && CHANGES[el.dataset.c]) CHANGES[el.dataset.c](el);
+});
+document.addEventListener('input', (ev) => {
+  if (ev.target.id === 'suppSearch') filterSupps(ev.target.value);
 });
 document.addEventListener('focusin', (ev) => {
   if (ev.target.matches('.stp input, .inp')) setTimeout(() => ev.target.select && ev.target.select(), 0);

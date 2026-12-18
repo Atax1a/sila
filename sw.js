@@ -1,10 +1,11 @@
 // При каждом обновлении приложения меняй номер версии — так телефон подтянет новые файлы.
-const CACHE = 'sila-v1';
+const CACHE = 'sila-v2';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './data.js',
+  './supps.js',
   './app.js',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
